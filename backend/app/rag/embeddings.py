@@ -10,6 +10,9 @@ import logging
 from abc import ABC, abstractmethod
 from typing import List
 
+from google import genai
+from google.genai import types
+
 from app.config import settings
 
 logger = logging.getLogger(__name__)
@@ -32,16 +35,14 @@ class BaseEmbeddingProvider(ABC):
 class GeminiEmbeddingProvider(BaseEmbeddingProvider):
     """Google Gemini embedding API."""
 
-    MODEL = "models/embedding-001"
+    MODEL = "gemini-embedding-001"
     DIMENSION = 768
 
     def __init__(self):
         self.api_key = settings.gemini_api_key
         self._client = None
         if self.api_key:
-            import google.generativeai as genai
-            genai.configure(api_key=self.api_key)
-            self._client = genai
+            self._client = genai.Client(api_key=self.api_key)
             logger.info("GeminiEmbeddingProvider ready.")
         else:
             logger.warning("GeminiEmbeddingProvider: no API key. Will fall back to hash embeddings.")
@@ -63,12 +64,15 @@ class GeminiEmbeddingProvider(BaseEmbeddingProvider):
     async def _embed_one(self, text: str, task: str) -> List[float]:
         """Call Gemini embedding API for a single text."""
         try:
-            result = self._client.embed_content(
+            result = await self._client.aio.models.embed_content(
                 model=self.MODEL,
-                content=text[:8192],  # Gemini truncation limit
-                task_type=task,
+                contents=text[:8192],
+                config=types.EmbedContentConfig(
+                    task_type=task,
+                    output_dimensionality=self.DIMENSION,
+                ),
             )
-            return result["embedding"]
+            return list(result.embeddings[0].values)
         except Exception as exc:
             logger.warning("Gemini embedding failed: %s. Using hash fallback.", exc)
             return self._hash_embed(text)
