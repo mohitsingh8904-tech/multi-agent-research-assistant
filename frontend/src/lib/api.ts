@@ -1,5 +1,6 @@
-// Frontend API client
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+// Use same-origin /api requests so Next.js can proxy them through the rewrite
+// configured in next.config.ts. This avoids browser CORS failures in production.
+const API_BASE = '';
 
 export interface ResearchProject {
   id: string;
